@@ -10,7 +10,9 @@ struct CopilotView: View {
     @State private var messages: [CopilotMessage] = []
     @State private var input: String = ""
     @State private var isThinking = false
+    @State private var isTyping = false
     @State private var keyboardVisible = false
+    @StateObject private var voice = CopilotVoice()
     @FocusState private var inputFocused: Bool
 
     private let quickActions: [CopilotAction] = [
@@ -44,6 +46,9 @@ struct CopilotView: View {
                 .onChange(of: messages.count) { _, _ in
                     scrollToBottom(proxy)
                 }
+                .onChange(of: messages.last?.text) { _, _ in
+                    scrollToBottom(proxy, delay: 20_000_000)
+                }
                 .onChange(of: isThinking) { _, _ in
                     scrollToBottom(proxy, delay: 180_000_000)
                 }
@@ -59,6 +64,10 @@ struct CopilotView: View {
             composer
         }
         .onAppear(perform: bootstrap)
+        .onDisappear { voice.stop() }
+        .onChange(of: voice.transcript) { _, transcript in
+            if !transcript.isEmpty { input = transcript }
+        }
     }
 
     // MARK: - Cabecera
@@ -103,7 +112,7 @@ struct CopilotView: View {
                     systemImage: "checkmark.seal.fill",
                     title: "Servicio",
                     value: "Operativo",
-                    hint: isThinking ? "Procesando consulta" : "IA conectada"
+                    hint: isThinking ? "Consultando datos reales" : (isTyping ? "Redactando respuesta" : "IA conectada")
                 )
                 MetricTile(
                     systemImage: "key.fill",
@@ -233,7 +242,7 @@ struct CopilotView: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .disabled(isThinking)
+                    .disabled(isThinking || isTyping)
                 }
             }
         }
@@ -309,8 +318,22 @@ struct CopilotView: View {
                             .strokeBorder(Tokens.stroke, lineWidth: 1)
                     )
                     .focused($inputFocused)
-                    .disabled(isThinking)
+                    .disabled(isThinking || isTyping)
                     .onSubmit { send() }
+
+                Button {
+                    voice.toggle()
+                } label: {
+                    Image(systemName: voice.isRecording ? "stop.fill" : "mic.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(voice.isRecording ? Color.white : Tokens.textSecondary)
+                        .frame(width: 42, height: 42)
+                        .background(voice.isRecording ? Tokens.accent : Tokens.surface, in: Circle())
+                        .overlay(Circle().strokeBorder(voice.isRecording ? Color.clear : Tokens.stroke, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .disabled(isThinking || isTyping)
+                .accessibilityLabel(voice.isRecording ? "Detener dictado" : "Dictar por voz")
 
                 Button(action: { send() }) {
                     Image(systemName: "arrow.up")
@@ -321,14 +344,26 @@ struct CopilotView: View {
                         .shadow(color: Tokens.accent.opacity(0.22), radius: 10, x: 0, y: 5)
                 }
                 .buttonStyle(.plain)
-                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isThinking)
-                .opacity(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isThinking ? 0.5 : 1)
+                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isThinking || isTyping)
+                .opacity(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isThinking || isTyping ? 0.5 : 1)
             }
 
-            Text("JARVIS Intelligence · No compartas claves ni datos personales.")
-                .font(Typography.micro)
-                .foregroundStyle(Tokens.textTertiary)
-                .frame(maxWidth: .infinity, alignment: .center)
+            if let error = voice.error {
+                Text(error)
+                    .font(Typography.micro)
+                    .foregroundStyle(Tokens.warning)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            } else if voice.isRecording {
+                Text("Escuchando… pulsa stop cuando termines")
+                    .font(Typography.micro)
+                    .foregroundStyle(Tokens.accent)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            } else {
+                Text("JARVIS Intelligence · No compartas claves ni datos personales.")
+                    .font(Typography.micro)
+                    .foregroundStyle(Tokens.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 9)
@@ -354,7 +389,7 @@ struct CopilotView: View {
     }
 
     private func newConversation() {
-        guard !isThinking else { return }
+        guard !isThinking && !isTyping else { return }
         withAnimation(.easeOut(duration: 0.2)) {
             messages.removeAll()
         }
@@ -362,7 +397,7 @@ struct CopilotView: View {
     }
 
     private func send(_ fixed: String? = nil) {
-        guard !isThinking else { return }
+        guard !isThinking && !isTyping else { return }
         let text = (fixed ?? input).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         input = ""
@@ -390,10 +425,34 @@ struct CopilotView: View {
                 answer = CopilotEngine.reply(to: text, state: state)
             }
             isThinking = false
+            let assistant = CopilotMessage(role: .assistant, text: "")
             withAnimation(.easeOut(duration: 0.2)) {
-                messages.append(CopilotMessage(role: .assistant, text: answer))
+                messages.append(assistant)
             }
+            await typeAnswer(answer, id: assistant.id)
         }
+    }
+
+    /// Efecto de escritura: hace que la respuesta larga se sienta viva sin
+    /// bloquear la interfaz. El autoscroll sigue el texto mientras crece.
+    private func typeAnswer(_ text: String, id: UUID) async {
+        isTyping = true
+        let characters = Array(text)
+        let chunk = max(2, characters.count / 90)
+        var index = 0
+        var rendered = ""
+
+        while index < characters.count {
+            let end = min(index + chunk, characters.count)
+            rendered += String(characters[index..<end])
+            if let position = messages.firstIndex(where: { $0.id == id }) {
+                messages[position].text = rendered
+            }
+            index = end
+            try? await Task.sleep(nanoseconds: 16_000_000)
+        }
+
+        isTyping = false
     }
 }
 
@@ -415,7 +474,7 @@ private enum CopilotRole: Equatable {
 private struct CopilotMessage: Identifiable {
     let id = UUID()
     let role: CopilotRole
-    let text: String
+    var text: String
 }
 
 private struct CopilotBubble: View {
