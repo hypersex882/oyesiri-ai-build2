@@ -58,7 +58,7 @@ enum CopilotService {
         request.httpMethod = "POST"
         request.timeoutInterval = 45
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("JARVIS-Intelligence/0.10.43", forHTTPHeaderField: "User-Agent")
+        request.setValue("JARVIS-Intelligence/0.10.45", forHTTPHeaderField: "User-Agent")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": "openai-fast",
             "messages": messages,
