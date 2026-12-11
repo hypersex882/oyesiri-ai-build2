@@ -8,6 +8,7 @@ struct CopilotView: View {
     @EnvironmentObject private var state: AppState
     @State private var messages: [CopilotMessage] = []
     @State private var input: String = ""
+    @State private var isThinking = false
     @FocusState private var inputFocused: Bool
 
     private let quickPrompts = [
@@ -63,11 +64,12 @@ struct CopilotView: View {
                     .kerning(1.4)
                     .foregroundStyle(Tokens.accent)
                 Spacer()
-                Text("REGLAS")
+                Text("IA BETA")
                     .font(Typography.micro)
                     .foregroundStyle(Tokens.textSecondary)
             }
 
+            statusRow("IA", value: isThinking ? "Pensando…" : "Conectada", good: true)
             statusRow("Parches", value: state.activationState.titleKey, good: state.activationState.isActive)
             statusRow("Licencia", value: licenseShort, good: state.remoteSession?.license?.isActive ?? false)
             statusRow("UID FF", value: state.ffIdentity?.displayName ?? "Sin vincular", good: state.ffIdentity != nil)
@@ -141,6 +143,18 @@ struct CopilotView: View {
                 CopilotBubble(message: message)
                     .id(message.id)
             }
+            if isThinking {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(Tokens.accent)
+                    Text("JARVIS está pensando…")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Tokens.textSecondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 6)
+            }
         }
     }
 
@@ -160,6 +174,7 @@ struct CopilotView: View {
                         .strokeBorder(Tokens.stroke, lineWidth: 1)
                 )
                 .focused($inputFocused)
+                .disabled(isThinking)
                 .onSubmit { send() }
 
             Button(action: { send() }) {
@@ -187,6 +202,7 @@ struct CopilotView: View {
     }
 
     private func send(_ fixed: String? = nil) {
+        guard !isThinking else { return }
         let text = (fixed ?? input).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         input = ""
@@ -194,9 +210,25 @@ struct CopilotView: View {
         withAnimation(.easeOut(duration: 0.2)) {
             messages.append(CopilotMessage(role: .user, text: text))
         }
+        isThinking = true
+
+        let history = messages.suffix(10).map { message in
+            CopilotService.Turn(
+                role: message.role == .user ? "user" : "assistant",
+                content: message.text
+            )
+        }
+        let context = CopilotEngine.contextSummary(state)
+
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            let answer = CopilotEngine.reply(to: text, state: state)
+            let answer: String
+            do {
+                answer = try await CopilotService.reply(history: history, context: context)
+            } catch {
+                // Sin red o límite de la IA: el diagnóstico local sigue funcionando.
+                answer = CopilotEngine.reply(to: text, state: state)
+            }
+            isThinking = false
             withAnimation(.easeOut(duration: 0.2)) {
                 messages.append(CopilotMessage(role: .assistant, text: answer))
             }

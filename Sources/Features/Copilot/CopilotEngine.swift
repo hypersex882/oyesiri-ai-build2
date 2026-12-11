@@ -223,6 +223,31 @@ enum CopilotEngine {
         """
     }
 
+    // MARK: - Contexto para la IA
+
+    static func contextSummary(_ state: AppState) -> String {
+        var lines: [String] = []
+        lines.append("version_app=0.10.39")
+        lines.append("parches=\(state.activationState.titleKey)")
+        if let session = state.remoteSession {
+            lines.append("sesion=\(session.isExpired ? "vencida" : "activa")")
+            if let license = session.license {
+                lines.append("plan=\(license.plan)")
+                lines.append("licencia=\(license.isActive ? "activa" : "vencida")")
+                lines.append("restante=\(license.remainingText)")
+            }
+        } else {
+            lines.append("sesion=sin_iniciar")
+        }
+        if let id = state.ffIdentity {
+            lines.append("uid=\(id.maskedUID) region=\(id.region)")
+        }
+        lines.append("holo=\(state.holoEnabled ? "on" : "off")")
+        lines.append("servidor=\(RemoteConfig.studioBase.host ?? "desconocido")")
+        lines.append("version_instalada=\(state.updateInfo.installedVersion)")
+        return lines.joined(separator: "\n")
+    }
+
     // MARK: - Utilidades
 
     private static func containsAny(_ text: String, _ needles: [String]) -> Bool {
