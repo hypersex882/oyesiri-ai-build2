@@ -151,8 +151,7 @@ struct AimView: View {
                         .frame(height: previewHeight)
                     HoloMiniCard()
                     ActivationBar()
-                    GlooWallCard()
-                    caption
+                        caption
                 }
                 .padding(.horizontal, 14)
                 .padding(.top, 8)
