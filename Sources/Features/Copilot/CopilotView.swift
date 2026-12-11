@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Pestaña IA (0.10.40): JARVIS Intelligence.
 ///
@@ -9,6 +10,7 @@ struct CopilotView: View {
     @State private var messages: [CopilotMessage] = []
     @State private var input: String = ""
     @State private var isThinking = false
+    @State private var keyboardVisible = false
     @FocusState private var inputFocused: Bool
 
     private let quickActions: [CopilotAction] = [
@@ -30,6 +32,9 @@ struct CopilotView: View {
                         actionsSection
                         conversationHeader
                         messagesView
+                        Color.clear
+                            .frame(height: 1)
+                            .id("bottom")
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 10)
@@ -37,10 +42,17 @@ struct CopilotView: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: messages.count) { _, _ in
-                    guard let last = messages.last else { return }
-                    withAnimation(.easeOut(duration: 0.25)) {
-                        proxy.scrollTo(last.id, anchor: .bottom)
-                    }
+                    scrollToBottom(proxy)
+                }
+                .onChange(of: isThinking) { _, _ in
+                    scrollToBottom(proxy, delay: 180_000_000)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                    keyboardVisible = true
+                    scrollToBottom(proxy, delay: 420_000_000)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                    keyboardVisible = false
                 }
             }
 
@@ -310,6 +322,17 @@ struct CopilotView: View {
         .padding(.horizontal, 16)
         .padding(.top, 9)
         .padding(.bottom, 6)
+    }
+
+    // MARK: - Scroll
+
+    private func scrollToBottom(_ proxy: ScrollViewProxy, delay: UInt64 = 120_000_000) {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: delay)
+            withAnimation(.easeOut(duration: 0.25)) {
+                proxy.scrollTo("bottom", anchor: .bottom)
+            }
+        }
     }
 
     // MARK: - Acciones

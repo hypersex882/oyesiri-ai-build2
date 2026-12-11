@@ -238,7 +238,7 @@ enum CopilotEngine {
 
     static func contextSummary(_ state: AppState) -> String {
         var lines: [String] = []
-        lines.append("version_app=0.10.40")
+        lines.append("version_app=0.10.41")
         lines.append("parches=\(state.activationState.titleKey)")
         if let session = state.remoteSession {
             lines.append("sesion=\(session.isExpired ? "vencida" : "activa")")
