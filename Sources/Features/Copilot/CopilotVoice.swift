@@ -15,6 +15,7 @@ final class CopilotVoice: ObservableObject {
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
+    private var tapInstalled = false
 
     func toggle() {
         if isRecording {
@@ -58,6 +59,7 @@ final class CopilotVoice: ObservableObject {
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
                 request.append(buffer)
             }
+            tapInstalled = true
 
             engine.prepare()
             try engine.start()
@@ -85,7 +87,10 @@ final class CopilotVoice: ObservableObject {
         if engine.isRunning {
             engine.stop()
         }
-        engine.inputNode.removeTap(onBus: 0)
+        if tapInstalled {
+            engine.inputNode.removeTap(onBus: 0)
+            tapInstalled = false
+        }
         request?.endAudio()
         task?.cancel()
         request = nil
