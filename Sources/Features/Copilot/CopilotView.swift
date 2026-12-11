@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Pestaña IA (0.10.36): sustituye a ESP.
+/// Pestaña IA (0.10.40): JARVIS Intelligence.
 ///
-/// Primera version del Copilot: chat local por reglas, contexto de la app y
-/// accesos rápidos. El servidor/LLM se conectará detrás de `CopilotEngine`.
+/// Rediseño enterprise: panel de operaciones, acciones rápidas y asistente.
+/// La conversación usa IA real con fallback local si la red falla.
 struct CopilotView: View {
     @EnvironmentObject private var state: AppState
     @State private var messages: [CopilotMessage] = []
@@ -11,31 +11,29 @@ struct CopilotView: View {
     @State private var isThinking = false
     @FocusState private var inputFocused: Bool
 
-    private let quickPrompts = [
-        "No me funciona",
-        "Me dio 502",
-        "Recomiéndame AIM",
-        "Estado del servidor",
-        "¿Cómo restauro?"
+    private let quickActions: [CopilotAction] = [
+        CopilotAction(icon: "stethoscope", title: "Diagnóstico", hint: "Revisar cuenta", prompt: "Revisa mi estado y dime si hay algún problema."),
+        CopilotAction(icon: "server.rack", title: "Servidor", hint: "Comprobar conexión", prompt: "¿El servidor está funcionando bien?"),
+        CopilotAction(icon: "target", title: "AIM", hint: "Recomendar ajustes", prompt: "Recomiéndame una configuración de AIM."),
+        CopilotAction(icon: "arrow.counterclockwise", title: "Restaurar", hint: "Volver a originales", prompt: "¿Cómo restauro los archivos originales?"),
+        CopilotAction(icon: "key.fill", title: "Licencia", hint: "Estado del plan", prompt: "¿Cómo está mi licencia?"),
+        CopilotAction(icon: "shippingbox.fill", title: "Packs", hint: "Catálogo y skins", prompt: "¿Qué packs puedo usar?")
     ]
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        ScreenHeader(
-                            eyebrow: "JARVIS · IA",
-                            title: "Copilot",
-                            subtitle: "Diagnóstico, recomendaciones y ayuda de JARVIS."
-                        )
-                        statusCard
-                        quickPromptsView
+                    VStack(alignment: .leading, spacing: 18) {
+                        header
+                        operationsCard
+                        actionsSection
+                        conversationHeader
                         messagesView
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 10)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, 18)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: messages.count) { _, _ in
@@ -46,96 +44,209 @@ struct CopilotView: View {
                 }
             }
 
-            inputBar
+            composer
         }
         .onAppear(perform: bootstrap)
     }
 
-    // MARK: - Estado
+    // MARK: - Cabecera
 
-    private var statusCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 16, weight: .bold))
+    private var header: some View {
+        ScreenHeader(
+            eyebrow: "JARVIS · INTELLIGENCE",
+            title: "Copilot",
+            subtitle: "Asistente operativo y diagnóstico para tu cuenta."
+        ) {
+            StatusPill(text: "Enterprise", kind: .accent)
+        }
+    }
+
+    // MARK: - Panel de operaciones
+
+    private var operationsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("PANEL DE OPERACIONES")
+                        .font(Typography.micro)
+                        .kerning(1.4)
+                        .foregroundStyle(Tokens.accent)
+                    Text("JARVIS Intelligence")
+                        .font(.system(size: 21, weight: .bold, design: .default))
+                        .foregroundStyle(Tokens.textPrimary)
+                    Text("Todo lo importante de tu cuenta, en un solo lugar.")
+                        .font(Typography.caption)
+                        .foregroundStyle(Tokens.textSecondary)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(Tokens.accent)
-                Text("COPILOT LOCAL")
-                    .font(Typography.micro)
-                    .kerning(1.4)
-                    .foregroundStyle(Tokens.accent)
-                Spacer()
-                Text("IA BETA")
-                    .font(Typography.micro)
-                    .foregroundStyle(Tokens.textSecondary)
+                    .frame(width: 54, height: 54)
+                    .background(Tokens.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
 
-            statusRow("IA", value: isThinking ? "Pensando…" : "Conectada", good: true)
-            statusRow("Parches", value: state.activationState.titleKey, good: state.activationState.isActive)
-            statusRow("Licencia", value: licenseShort, good: state.remoteSession?.license?.isActive ?? false)
-            statusRow("UID FF", value: state.ffIdentity?.displayName ?? "Sin vincular", good: state.ffIdentity != nil)
-            statusRow("Servidor", value: RemoteConfig.studioBase.host ?? "—", good: true)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                MetricTile(
+                    systemImage: "checkmark.seal.fill",
+                    title: "Servicio",
+                    value: "Operativo",
+                    hint: isThinking ? "Procesando consulta" : "IA conectada"
+                )
+                MetricTile(
+                    systemImage: "key.fill",
+                    title: "Licencia",
+                    value: licenseValue,
+                    hint: licenseHint
+                )
+                MetricTile(
+                    systemImage: "shield.lefthalf.filled",
+                    title: "Parches",
+                    value: patchesValue,
+                    hint: patchesHint
+                )
+                MetricTile(
+                    systemImage: "person.text.rectangle.fill",
+                    title: "Cuenta FF",
+                    value: identityValue,
+                    hint: identityHint
+                )
+            }
+
+            HStack(spacing: 7) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Tokens.success)
+                Text(RemoteConfig.studioBase.host ?? "servidor del estudio")
+                    .font(Typography.caption)
+                    .foregroundStyle(Tokens.textSecondary)
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                Text("CONEXIÓN SEGURA")
+                    .font(Typography.micro)
+                    .foregroundStyle(Tokens.textTertiary)
+            }
         }
         .padding(16)
-        .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(Tokens.stroke, lineWidth: 1)
         )
     }
 
-    private var licenseShort: String {
+    private var licenseValue: String {
         guard let license = state.remoteSession?.license else { return "Sin sesión" }
-        return license.isActive ? "Activa · \(license.remainingText)" : "Vencida"
+        return license.isActive ? "Activa" : "Vencida"
     }
 
-    private func statusRow(_ label: String, value: String, good: Bool) -> some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(good ? Color.green.opacity(0.9) : Tokens.warning)
-                .frame(width: 7, height: 7)
-            Text(label)
-                .font(Typography.caption)
-                .foregroundStyle(Tokens.textSecondary)
-                .frame(width: 62, alignment: .leading)
-            Text(value)
-                .font(Typography.caption)
-                .foregroundStyle(Tokens.textPrimary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
+    private var licenseHint: String {
+        guard let license = state.remoteSession?.license else { return "Inicia sesión" }
+        let plan = license.plan.trimmingCharacters(in: .whitespacesAndNewlines)
+        if plan.isEmpty { return license.isActive ? "Renovación automática" : "Renueva tu plan" }
+        return "\(plan) · \(license.remainingText)"
+    }
+
+    private var patchesValue: String {
+        switch state.activationState {
+        case .active: return "Activos"
+        case .inactive: return "Sin parches"
+        case .ready: return "Listos"
+        case .preparing: return "Preparando"
+        case .activating: return "Activando"
+        case .deactivating: return "Restaurando"
+        case .unsupported(_): return "No compatible"
+        case .failed(_): return "Con error"
         }
     }
 
-    // MARK: - Accesos rápidos
+    private var patchesHint: String {
+        switch state.activationState {
+        case .active: return "Aplicados al juego"
+        case .inactive: return "Juego original"
+        case .ready: return "Pulsa activar"
+        case .preparing: return "Generando paquete"
+        case .activating: return "Escribiendo parches"
+        case .deactivating: return "Recuperando originales"
+        case .unsupported(let message): return message
+        case .failed(_): return "Revisa el diagnóstico"
+        }
+    }
 
-    private var quickPromptsView: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("ATAJOS")
+    private var identityValue: String {
+        state.ffIdentity?.displayName ?? "No vinculada"
+    }
+
+    private var identityHint: String {
+        guard let id = state.ffIdentity else { return "Vincula tu UID en Aim" }
+        return "Región \(id.region)"
+    }
+
+    // MARK: - Acciones rápidas
+
+    private var actionsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("ACCIONES RÁPIDAS")
                 .font(Typography.micro)
                 .kerning(1.4)
                 .foregroundStyle(Tokens.textSecondary)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(quickPrompts, id: \.self) { prompt in
-                        Button {
-                            send(prompt)
-                        } label: {
-                            Text(prompt)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Tokens.textPrimary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 9)
-                                .background(Tokens.surface, in: Capsule())
-                                .overlay(Capsule().strokeBorder(Tokens.stroke, lineWidth: 1))
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(quickActions) { action in
+                    Button {
+                        send(action.prompt)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: action.icon)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Tokens.accent)
+                                .frame(width: 34, height: 34)
+                                .background(Tokens.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(action.title)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Tokens.textPrimary)
+                                Text(action.hint)
+                                    .font(Typography.caption)
+                                    .foregroundStyle(Tokens.textSecondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
                         }
-                        .buttonStyle(.plain)
+                        .padding(11)
+                        .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(Tokens.stroke, lineWidth: 1)
+                        )
                     }
+                    .buttonStyle(.plain)
+                    .disabled(isThinking)
                 }
             }
         }
     }
 
-    // MARK: - Mensajes
+    // MARK: - Conversación
+
+    private var conversationHeader: some View {
+        HStack {
+            Text("CONVERSACIÓN")
+                .font(Typography.micro)
+                .kerning(1.4)
+                .foregroundStyle(Tokens.textSecondary)
+            Spacer()
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(Tokens.success)
+                    .frame(width: 5, height: 5)
+                Text("ASISTENTE IA")
+                    .font(Typography.micro)
+                    .foregroundStyle(Tokens.textTertiary)
+            }
+        }
+        .padding(.top, 2)
+    }
 
     private var messagesView: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -148,7 +259,7 @@ struct CopilotView: View {
                     ProgressView()
                         .controlSize(.small)
                         .tint(Tokens.accent)
-                    Text("JARVIS está pensando…")
+                    Text("JARVIS está analizando…")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Tokens.textSecondary)
                     Spacer()
@@ -160,38 +271,45 @@ struct CopilotView: View {
 
     // MARK: - Entrada
 
-    private var inputBar: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            TextField("Pregúntale a JARVIS…", text: $input, axis: .vertical)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Tokens.textPrimary)
-                .lineLimit(1...4)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Tokens.stroke, lineWidth: 1)
-                )
-                .focused($inputFocused)
-                .disabled(isThinking)
-                .onSubmit { send() }
+    private var composer: some View {
+        VStack(spacing: 6) {
+            HStack(alignment: .bottom, spacing: 10) {
+                TextField("Escribe tu consulta…", text: $input, axis: .vertical)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Tokens.textPrimary)
+                    .lineLimit(1...4)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background(Tokens.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(Tokens.stroke, lineWidth: 1)
+                    )
+                    .focused($inputFocused)
+                    .disabled(isThinking)
+                    .onSubmit { send() }
 
-            Button(action: { send() }) {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(Color.white)
-                    .frame(width: 42, height: 42)
-                    .background(Tokens.buttonGradient, in: Circle())
-                    .shadow(color: Tokens.accent.opacity(0.28), radius: 10, x: 0, y: 5)
+                Button(action: { send() }) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 42, height: 42)
+                        .background(Tokens.buttonGradient, in: Circle())
+                        .shadow(color: Tokens.accent.opacity(0.22), radius: 10, x: 0, y: 5)
+                }
+                .buttonStyle(.plain)
+                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isThinking)
+                .opacity(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isThinking ? 0.5 : 1)
             }
-            .buttonStyle(.plain)
-            .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+
+            Text("JARVIS Intelligence · No compartas claves ni datos personales.")
+                .font(Typography.micro)
+                .foregroundStyle(Tokens.textTertiary)
+                .frame(maxWidth: .infinity, alignment: .center)
         }
         .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.top, 9)
+        .padding(.bottom, 6)
     }
 
     // MARK: - Acciones
@@ -225,7 +343,6 @@ struct CopilotView: View {
             do {
                 answer = try await CopilotService.reply(history: history, context: context)
             } catch {
-                // Sin red o límite de la IA: el diagnóstico local sigue funcionando.
                 answer = CopilotEngine.reply(to: text, state: state)
             }
             isThinking = false
@@ -237,6 +354,14 @@ struct CopilotView: View {
 }
 
 // MARK: - Modelos de UI
+
+private struct CopilotAction: Identifiable {
+    let id = UUID()
+    let icon: String
+    let title: String
+    let hint: String
+    let prompt: String
+}
 
 private enum CopilotRole: Equatable {
     case user
@@ -256,13 +381,13 @@ private struct CopilotBubble: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            if isUser { Spacer(minLength: 34) }
+            if isUser { Spacer(minLength: 38) }
 
             if !isUser {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 12, weight: .bold))
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Tokens.accent)
-                    .frame(width: 26, height: 26)
+                    .frame(width: 28, height: 28)
                     .background(Tokens.accent.opacity(0.12), in: Circle())
             }
 

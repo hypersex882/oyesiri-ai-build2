@@ -10,16 +10,22 @@ enum CopilotEngine {
     // MARK: - Entrada
 
     static func greeting(state: AppState) -> String {
-        var lines: [String] = []
-        lines.append("Soy JARVIS Copilot. Te ayudo con errores, licencia, AIM, Holo, Gloo y packs.")
-        lines.append("")
-        lines.append("Estado ahora:")
-        lines.append("• \(activationLine(state))")
-        lines.append("• \(licenseLine(state))")
-        lines.append("• \(identityLine(state))")
-        lines.append("")
-        lines.append("Pregúntame: «no me funciona», «502», «recomiéndame AIM» o «cómo restauro».")
-        return lines.joined(separator: "\n")
+        let license = state.remoteSession?.license
+        let licenseState: String
+        if let license {
+            licenseState = license.isActive ? "Licencia activa." : "Licencia vencida: renueva el plan."
+        } else {
+            licenseState = "Sin sesión iniciada."
+        }
+        return """
+        Bienvenido a JARVIS Intelligence.
+
+        Soy tu asistente operativo. Puedo revisar el estado de tu cuenta, diagnosticar incidencias del servicio, comprobar la licencia y recomendarte configuración para AIM, HOLO, Gloo y packs.
+
+        \(licenseState)
+
+        Selecciona una acción rápida o escribe tu consulta.
+        """
     }
 
     static func reply(to raw: String, state: AppState) -> String {
@@ -105,10 +111,16 @@ enum CopilotEngine {
 
     private static func licenseReply(state: AppState) -> String {
         var text = [
-            "Estado de licencia:",
-            "• \(licenseLine(state))",
-            "• \(identityLine(state))"
+            "Estado de licencia:"
         ]
+        if let session = state.remoteSession, let license = session.license {
+            text.append("• Plan: \(license.plan)")
+            text.append("• Estado: \(license.isActive ? "activa" : "vencida")")
+            text.append("• Vigencia: \(license.remainingText)")
+        } else {
+            text.append("• Sin sesión activa.")
+        }
+        text.append("• \(identityLine(state))")
         if let session = state.remoteSession, session.isExpired {
             text.append("• La sesión está vencida: vuelve a iniciar sesión con tu clave.")
         }
@@ -211,15 +223,14 @@ enum CopilotEngine {
 
     private static func helpReply() -> String {
         return """
-        Puedo ayudarte con:
+        Estoy disponible para:
 
-        • Errores de servidor (502) y licencia (401/403).
-        • AIM, HOLO y Gloo.
-        • Preparar, activar y restaurar parches.
-        • Versiones y compatibilidad.
-        • Packs y catálogo (próximamente).
+        • Diagnosticar incidencias del servicio y de la licencia.
+        • Revisar el estado de la cuenta y de los parches.
+        • Recomendar configuración de AIM y HOLO.
+        • Guiarte con Gloo, packs y restauración.
 
-        Escríbeme el problema con el mensaje exacto que ves en pantalla.
+        Describe el problema o selecciona una acción rápida.
         """
     }
 
@@ -227,7 +238,7 @@ enum CopilotEngine {
 
     static func contextSummary(_ state: AppState) -> String {
         var lines: [String] = []
-        lines.append("version_app=0.10.39")
+        lines.append("version_app=0.10.40")
         lines.append("parches=\(state.activationState.titleKey)")
         if let session = state.remoteSession {
             lines.append("sesion=\(session.isExpired ? "vencida" : "activa")")
