@@ -256,6 +256,17 @@ struct CopilotView: View {
                     .font(Typography.micro)
                     .foregroundStyle(Tokens.textTertiary)
             }
+
+            Button(action: newConversation) {
+                Image(systemName: "square.and.pencil")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Tokens.textSecondary)
+                    .frame(width: 30, height: 30)
+                    .background(Tokens.surface, in: Circle())
+                    .overlay(Circle().strokeBorder(Tokens.stroke, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Nueva conversación")
         }
         .padding(.top, 2)
     }
@@ -342,6 +353,14 @@ struct CopilotView: View {
         messages.append(CopilotMessage(role: .assistant, text: CopilotEngine.greeting(state: state)))
     }
 
+    private func newConversation() {
+        guard !isThinking else { return }
+        withAnimation(.easeOut(duration: 0.2)) {
+            messages.removeAll()
+        }
+        bootstrap()
+    }
+
     private func send(_ fixed: String? = nil) {
         guard !isThinking else { return }
         let text = (fixed ?? input).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -359,9 +378,11 @@ struct CopilotView: View {
                 content: message.text
             )
         }
-        let context = CopilotEngine.contextSummary(state)
+        let baseContext = CopilotEngine.contextSummary(state)
 
         Task { @MainActor in
+            let preflight = await CopilotToolbox.preflight(state: state)
+            let context = baseContext + "\n" + preflight
             let answer: String
             do {
                 answer = try await CopilotService.reply(history: history, context: context)

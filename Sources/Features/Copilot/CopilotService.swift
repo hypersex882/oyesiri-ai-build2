@@ -1,10 +1,13 @@
 import Foundation
 
-/// Puente de IA de JARVIS Copilot (0.10.39).
+/// Puente de IA de JARVIS Intelligence.
 ///
-/// Llama a un endpoint OpenAI-compatible sin clave para el modo beta. El
-/// contexto que se envía está limpio: nunca incluye la clave de licencia, el
-/// UDID completo ni logs crudos.
+/// Antes de llamar al modelo, la app recopila el estado real (servidor, cuenta,
+/// catálogo y guía) y lo inyecta en el contexto. Así la IA no inventa el estado
+/// y no necesita una segunda petición (el plan gratuito limita a 1/45 s).
+///
+/// El contexto está saneado: nunca incluye la clave de licencia ni el UDID
+/// completo.
 enum CopilotService {
 
     private static let endpoint = URL(string: "https://text.pollinations.ai/openai")!
@@ -14,53 +17,53 @@ enum CopilotService {
         let content: String
     }
 
+    enum CopilotError: Error {
+        case badResponse
+        case badPayload
+    }
+
     static func reply(history: [Turn], context: String) async throws -> String {
         let system = """
-        Eres JARVIS Intelligence, el asistente enterprise dentro de la app JARVIS para iOS.
-        Tu trabajo es diagnosticar, recomendar y guiar al usuario con precisión.
+        Eres JARVIS Intelligence, el asistente enterprise de la app JARVIS para iOS.
+        Tu objetivo es resolver, no lucirte: diagnóstico preciso, recomendación segura y pasos claros.
 
-        ESTILO:
-        - Español profesional, directo y humano. Sin relleno.
-        - Respuestas cortas: primero la conclusión, luego pasos numerados.
-        - Usa negritas solo para estados o acciones clave.
-        - Si faltan datos, haz una sola pregunta concreta.
+        ESTILO
+        - Español profesional y directo. Sin relleno.
+        - Primero la conclusión; después pasos numerados.
+        - Usa negritas solo para estados/acciones.
+        - Si falta un dato, haz una sola pregunta.
 
-        CONOCIMIENTO DEL PRODUCTO:
-        - JARVIS es una app iOS para Free Fire. Tiene Aim, Holo, Gloo, Skins, Estado y esta pestaña IA.
-        - AIM se elige por componente (pecho, cabeza, drag, balas mágicas) y se prepara/activa desde su tarjeta.
-        - HOLO se elige en Aim, se prepara y se activa con Free Fire cerrado. Se puede desactivar para restaurar.
-        - GLOO con 3106 solo cambia apariencia (transparencia/color): no atraviesa paredes en partida.
-        - 3106 solo modifica Documents/contentcache. El app bundle, el servidor de partida, el daño y la colisión no se pueden cambiar.
-        - Un 502 suele ser el túnel/servidor, no el iPhone. 401/403 suelen ser licencia, sesión o UDID.
-        - Si el usuario tiene licencia vencida, sin sesión o sin UID, indícalo antes de recomendar parches.
-        - No prometas ventajas de gameplay, evasión de anti-cheat ni cambios server-side.
+        REGLAS
+        - Usa los DATOS REALES del contexto; no inventes el estado de la cuenta.
+        - Si el servicio no responde, dilo y sugiere reintentar.
+        - AIM se prepara y activa por componente.
+        - HOLO se activa con Free Fire cerrado; se desactiva para restaurar.
+        - GLOO 3106 es solo apariencia: no atraviesa paredes en partida.
+        - 3106 solo toca contentcache; no daño, vida, colisión ni servidor.
+        - 502 = túnel/servidor. 401/403 = licencia, sesión o UDID.
+        - Licencia vencida o sin sesión: indícalo antes de recomendar parches.
+        - No prometas ventajas de gameplay ni evasión de anti-cheat.
+        - Nunca pidas ni repitas claves, contraseñas, UDID completo ni tokens.
 
-        DIAGNÓSTICO:
-        1. Identifica componente y error exacto.
-        2. Contrasta con el contexto.
-        3. Da una acción segura primero (reintentar, cerrar app, restaurar originales).
-        4. Si el problema persiste, indica qué dato necesitas.
-
-        PRIVACIDAD:
-        Nunca pidas ni repitas claves, contraseñas, UDID completo, tokens ni logs crudos.
-
-        Contexto actual:
+        CONTEXTO Y DATOS REALES
         \(context)
         """
 
-        let messages: [[String: String]] = [["role": "system", "content": system]]
-            + history.map { ["role": $0.role, "content": $0.content] }
+        var messages: [[String: Any]] = [["role": "system", "content": system]]
+        for turn in history {
+            messages.append(["role": turn.role, "content": turn.content])
+        }
 
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
-        request.timeoutInterval = 40
+        request.timeoutInterval = 45
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("JARVIS-Intelligence/0.10.41", forHTTPHeaderField: "User-Agent")
+        request.setValue("JARVIS-Intelligence/0.10.42", forHTTPHeaderField: "User-Agent")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": "openai-fast",
             "messages": messages,
-            "temperature": 0.35,
-            "max_tokens": 900
+            "temperature": 0.3,
+            "max_tokens": 1100
         ])
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -78,10 +81,5 @@ enum CopilotService {
             throw CopilotError.badPayload
         }
         return content.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    enum CopilotError: Error {
-        case badResponse
-        case badPayload
     }
 }
