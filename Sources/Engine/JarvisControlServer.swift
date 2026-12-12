@@ -20,11 +20,14 @@ final class JarvisControlServer {
         let parameters = NWParameters.tcp
         parameters.allowLocalEndpointReuse = true
         parameters.includePeerToPeer = false
-        if let loopback = IPv4Address("127.0.0.1"),
-           let port = NWEndpoint.Port(rawValue: Self.port) {
-            parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(loopback), port: port)
+        guard let loopback = IPv4Address("127.0.0.1"),
+              let port = NWEndpoint.Port(rawValue: Self.port) else {
+            throw JarvisControlServerError.badPort
         }
-        let listener = try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: Self.port)!)
+        // No pasar también `on: port`: el puerto ya va en requiredLocalEndpoint
+        // y repetirlo provoca Network.NWError 22 (Invalid argument).
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(loopback), port: port)
+        let listener = try NWListener(using: parameters)
         listener.newConnectionHandler = { [weak self] connection in
             self?.accept(connection)
         }
@@ -98,6 +101,17 @@ final class JarvisControlServer {
         connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in
             connection.cancel()
         })
+    }
+}
+
+enum JarvisControlServerError: LocalizedError {
+    case badPort
+
+    var errorDescription: String? {
+        switch self {
+        case .badPort:
+            return "Puerto local no válido"
+        }
     }
 }
 

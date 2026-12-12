@@ -72,8 +72,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "com.apple.mobile.MobileHouseArrest"
         PRODUCT_NAME: "OyeSiri"
-        MARKETING_VERSION: "0.10.56"
-        CURRENT_PROJECT_VERSION: "154"
+        MARKETING_VERSION: "0.10.57"
+        CURRENT_PROJECT_VERSION: "155"
         CODE_SIGN_STYLE: "Automatic"
         DEVELOPMENT_TEAM: ""
 
@@ -86,8 +86,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "com.oyesiri.jarvis.shortcuts"
         PRODUCT_NAME: "JarvisShortcuts"
-        MARKETING_VERSION: "0.10.56"
-        CURRENT_PROJECT_VERSION: "154"
+        MARKETING_VERSION: "0.10.57"
+        CURRENT_PROJECT_VERSION: "155"
         GENERATE_INFOPLIST_FILE: "YES"
         INFOPLIST_KEY_CFBundleDisplayName: "JARVIS Atajos"
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.utilities"
