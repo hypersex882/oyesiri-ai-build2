@@ -51,6 +51,9 @@ struct RootView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.30), value: state.requiredUpdate)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.30), value: state.availableUpdate)
         .tint(Tokens.accent)
+        .onOpenURL { url in
+            handleControlURL(url)
+        }
         .task {
             if !state.isDemoSession {
                 async let manifest: Void = state.checkRemoteManifest()
@@ -64,6 +67,30 @@ struct RootView: View {
                 async let manifest: Void = state.checkRemoteManifest()
                 async let update: Void = state.checkForUpdate()
                 _ = await (manifest, update)
+            }
+        }
+    }
+
+    /// Atajos/AssistiveTouch vía URL scheme (no depende de AppIntents):
+    /// jarvis://fluorite/prepare|activate|deactivate
+    private func handleControlURL(_ url: URL) {
+        guard url.scheme?.lowercased() == "jarvis" else { return }
+        let host = (url.host ?? "").lowercased()
+        let path = url.path.lowercased()
+        if host == "fluorite" {
+            switch path {
+            case "/prepare", "prepare":
+                state.prepareFluorite()
+            case "/activate", "activate":
+                if state.fluoritePrepared || state.fluoriteActive {
+                    state.activateFluorite()
+                } else {
+                    state.showToast("Prepara Fluorite primero en Aim", style: .info)
+                }
+            case "/deactivate", "deactivate":
+                state.deactivateFluorite()
+            default:
+                state.showToast("Acción Fluorite desconocida", style: .info)
             }
         }
     }

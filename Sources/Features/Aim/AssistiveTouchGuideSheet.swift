@@ -208,7 +208,7 @@ struct AssistiveTouchGuideSheet: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color(red: 0.78, green: 0.58, blue: 1.0))
                     .padding(.top, 1)
-                Text("Para controlar Fluorite desde AssistiveTouch, crea dos atajos nuevos en **Atajos → JARVIS → Activar Fluorite** y **Desactivar Fluorite**, y asígnalos a AssistiveTouch. Actívalo al 40 % o con Free Fire cerrado; desactívalo en el lobby.")
+                Text("Para controlar Fluorite desde AssistiveTouch, crea dos atajos nuevos en **Atajos → JARVIS → Activar Fluorite** y **Desactivar Fluorite**, y asígnalos a AssistiveTouch. Si las acciones no aparecen, usa **Abrir URL**: jarvis://fluorite/activate o jarvis://fluorite/deactivate. Actívalo al 40 % o con Free Fire cerrado; desactívalo en el lobby.")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Tokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

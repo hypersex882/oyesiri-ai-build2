@@ -55,6 +55,13 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsInWebContent bool true" "$APP/Info.plist"
+          # URL scheme de control (Atajos/AssistiveTouch no dependen de AppIntents).
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$APP/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLName string com.jarvis.control" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string jarvis" "$APP/Info.plist"
           # Sellado anti-tamper: hash de Assets.car y hash del segmento de texto del binario
           ASSETS_SHA=$(/usr/bin/shasum -a 256 "$APP/Assets.car" | awk '{print $1}')
           /usr/libexec/PlistBuddy -c "Delete :JarvisAssetsSHA256" "$APP/Info.plist" 2>/dev/null || true
