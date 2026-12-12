@@ -484,23 +484,24 @@ struct AimView: View {
     }
 
     private var fluoriteLabel: String {
-        if state.fluoriteStatus.contains("ACTIVO") { return "FLUORITE ACTIVO" }
+        if state.fluoriteActive { return "FLUORITE ACTIVO" }
         if state.fluoriteStatus.lowercased().contains("error") { return "FLUORITE ERROR" }
-        if state.hasPreparedFluorite { return "ACTIVAR FLUORITE" }
+        if state.fluoritePrepared { return "ACTIVAR FLUORITE" }
         return "FLUORITE"
     }
 
     private var fluoriteTint: Color {
-        if state.fluoriteStatus.contains("ACTIVO") { return Tokens.success }
+        if state.fluoriteActive { return Tokens.success }
         if state.fluoriteStatus.lowercased().contains("error") { return Tokens.danger }
+        if state.fluoritePrepared { return Tokens.warning }
         return Color(red: 0.78, green: 0.58, blue: 1.0)
     }
 
     private func handleFluoriteTap() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        if state.fluoriteStatus.contains("ACTIVO") {
+        if state.fluoriteActive {
             state.deactivateFluorite()
-        } else if state.hasPreparedFluorite {
+        } else if state.fluoritePrepared {
             state.activateFluorite()
         } else {
             showFluoriteAlert = true

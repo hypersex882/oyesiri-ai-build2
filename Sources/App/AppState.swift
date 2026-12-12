@@ -96,6 +96,8 @@ final class AppState: ObservableObject {
     @Published var glooStatus: String = "GLOO: listo para preparar"
     /// Estado del code patch Fluorite (solo owner, no publicado a clientes).
     @Published var fluoriteStatus: String = "Fluorite: listo para preparar"
+    @Published var fluoritePrepared: Bool = false
+    @Published var fluoriteActive: Bool = false
     /// Ajustes del holograma (speed/intensity del payload del Estudio).
     /// Solo aplican con holo activo; al soltar el slider se re-prepara.
     @Published var holoSpeed: Double = 1.0 {
@@ -2507,6 +2509,8 @@ final class AppState: ObservableObject {
                 }
                 try engine.prepare(packages: [result.0])
                 self.preparedFluoritePackage = result.0
+                self.fluoritePrepared = true
+                self.fluoriteActive = false
                 self.fluoriteStatus = "Fluorite preparado · pulsa ACTIVAR FLUORITE"
                 self.appendLog("Fluorite preparado: code patch en memoria", kind: .success)
                 if !result.1.isEmpty {
@@ -2515,6 +2519,8 @@ final class AppState: ObservableObject {
                 self.showToast("Fluorite listo · pulsa ACTIVAR", style: .success)
             } catch {
                 let detail = error.localizedDescription
+                self.fluoritePrepared = false
+                self.fluoriteActive = false
                 self.fluoriteStatus = "Error: \(detail)"
                 self.appendLog("Fluorite: \(detail)", kind: .warning)
                 self.showToast(detail, style: .error)
@@ -2539,6 +2545,8 @@ final class AppState: ObservableObject {
         do {
             try SandboxPatchEngine.shared.activatePrepared(packages: [package])
             activationState = .active
+            fluoritePrepared = false
+            fluoriteActive = true
             fluoriteStatus = "Fluorite ACTIVO · code patch aplicado"
             appendLog("Fluorite activado: code patch aplicado", kind: .success)
             showToast("Fluorite activo", style: .success)
@@ -2552,6 +2560,8 @@ final class AppState: ObservableObject {
     /// Restaura los originales y desactiva Fluorite.
     func deactivateFluorite() {
         preparedFluoritePackage = nil
+        fluoritePrepared = false
+        fluoriteActive = false
         fluoriteStatus = "Fluorite desactivado · restaurando originales…"
         deactivatePatches(forceIfNeeded: true)
         fluoriteStatus = "Fluorite desactivado"
@@ -3828,6 +3838,16 @@ final class AppState: ObservableObject {
             // al arrancar el juego) y abrir en cuanto termine.
             appendLog("Atajo: activar y abrir Free Fire", kind: .info)
             activatePatches(thenOpenFreeFire: true)
+        case .activateFluorite:
+            appendLog("Atajo/Voz: activar Fluorite", kind: .info)
+            if fluoritePrepared || fluoriteActive {
+                activateFluorite()
+            } else {
+                showToast("Prepara Fluorite primero en Aim", style: .info)
+            }
+        case .deactivateFluorite:
+            appendLog("Atajo/Voz: desactivar Fluorite", kind: .info)
+            deactivateFluorite()
         }
     }
 

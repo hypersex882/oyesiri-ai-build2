@@ -63,6 +63,30 @@ struct DeactivateJarvisIntent: AppIntent {
     }
 }
 
+@available(iOS 17.0, *)
+struct ActivateFluoriteIntent: AppIntent {
+    static var title: LocalizedStringResource = "Activar Fluorite en JARVIS"
+    static var description = IntentDescription("Activa el code patch Fluorite preparado, al 40 % o antes de abrir Free Fire.")
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult {
+        JarvisCommandCenter.shared.enqueue(.activateFluorite)
+        return .result()
+    }
+}
+
+@available(iOS 17.0, *)
+struct DeactivateFluoriteIntent: AppIntent {
+    static var title: LocalizedStringResource = "Desactivar Fluorite en JARVIS"
+    static var description = IntentDescription("Restaura los originales y desactiva Fluorite desde el lobby.")
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult {
+        JarvisCommandCenter.shared.enqueue(.deactivateFluorite)
+        return .result()
+    }
+}
+
 
 /// Abre Free Fire desde una acción de Atajos/AssistiveTouch. iOS no ofrece una
 /// API pública para abrir otra app, así que se usa el espacio de trabajo del
@@ -190,6 +214,23 @@ struct JarvisAppShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Controlar JARVIS",
             systemImageName: "bolt.circle.fill"
+        )
+        AppShortcut(
+            intent: ActivateFluoriteIntent(),
+            phrases: [
+                "Activar Fluorite en \(.applicationName)",
+                "Activar el code patch Fluorite en \(.applicationName)"
+            ],
+            shortTitle: "Activar Fluorite",
+            systemImageName: "bolt.fill"
+        )
+        AppShortcut(
+            intent: DeactivateFluoriteIntent(),
+            phrases: [
+                "Desactivar Fluorite en \(.applicationName)"
+            ],
+            shortTitle: "Desactivar Fluorite",
+            systemImageName: "bolt.slash.fill"
         )
     }
 }

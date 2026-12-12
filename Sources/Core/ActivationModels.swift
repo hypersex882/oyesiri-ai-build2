@@ -79,6 +79,8 @@ enum VoiceCommand: String {
     /// Atajo "Abrir Free Fire": activa los parches preparados (si los hay)
     /// y después lanza el juego — el Holo se escribe con el juego cerrado.
     case activateThenOpen
+    case activateFluorite
+    case deactivateFluorite
 
     /// Texto para logs y diálogos de los Atajos/Siri.
     var intentLabel: String {
@@ -86,6 +88,8 @@ enum VoiceCommand: String {
         case .activate: return "activar"
         case .deactivate: return "desactivar"
         case .activateThenOpen: return "activar y abrir Free Fire"
+        case .activateFluorite: return "activar Fluorite"
+        case .deactivateFluorite: return "desactivar Fluorite"
         }
     }
 }

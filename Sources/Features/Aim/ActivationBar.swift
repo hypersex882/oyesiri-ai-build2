@@ -90,6 +90,9 @@ struct ActivationBar: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             components
+            if state.fluoritePrepared || state.fluoriteActive || state.fluoriteStatus.lowercased().contains("error") {
+                fluoriteRow
+            }
             progressSection
             actions
             if !isBusy {
@@ -211,6 +214,59 @@ struct ActivationBar: View {
                 tint: Tokens.accentHi
             )
         }
+    }
+
+    // MARK: - Fluorite (owner)
+
+    private var fluoriteRow: some View {
+        let failed = state.fluoriteStatus.lowercased().contains("error")
+        let tint = state.fluoriteActive ? Tokens.success : (failed ? Tokens.danger : Tokens.warning)
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 7) {
+                Image(systemName: state.fluoriteActive ? "bolt.fill" : (failed ? "exclamationmark.triangle.fill" : "tray.and.arrow.down.fill"))
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(tint)
+                Text("FLUORITE")
+                    .font(.system(size: 9, weight: .heavy))
+                    .kerning(0.9)
+                    .foregroundStyle(Tokens.textPrimary)
+                Spacer(minLength: 4)
+                Text(state.fluoriteActive ? "ACTIVO" : (failed ? "ERROR" : "PREPARADO"))
+                    .font(.system(size: 7.5, weight: .heavy))
+                    .kerning(0.6)
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(tint.opacity(0.12), in: Capsule())
+                    .overlay(Capsule().strokeBorder(tint.opacity(0.35), lineWidth: 1))
+            }
+
+            Text(state.fluoriteStatus)
+                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(Tokens.textSecondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if state.fluoriteActive {
+                SecondaryButton("DESACTIVAR FLUORITE", systemImage: "arrow.uturn.backward") {
+                    state.deactivateFluorite()
+                }
+            } else if state.fluoritePrepared {
+                PrimaryButton("FLUORITE · 40%", systemImage: "bolt.fill") {
+                    state.activateFluorite()
+                }
+            } else {
+                PrimaryButton("REINTENTAR FLUORITE", systemImage: "arrow.clockwise") {
+                    state.prepareFluorite()
+                }
+            }
+        }
+        .padding(10)
+        .background(Tokens.bgElevated.opacity(0.55), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(tint.opacity(0.28), lineWidth: 1)
+        )
     }
 
     private enum ComponentPhase: Equatable {
