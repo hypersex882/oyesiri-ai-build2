@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import SwiftUI
 import UIKit
 import CryptoKit
@@ -94,6 +94,8 @@ final class AppState: ObservableObject {
     }
     /// Estado visible de la tarjeta GLOO (solo build owner).
     @Published var glooStatus: String = "GLOO: listo para preparar"
+    /// Estado del code patch Fluorite (solo owner, no publicado a clientes).
+    @Published var fluoriteStatus: String = "Fluorite: listo para preparar"
     /// Ajustes del holograma (speed/intensity del payload del Estudio).
     /// Solo aplican con holo activo; al soltar el slider se re-prepara.
     @Published var holoSpeed: Double = 1.0 {
@@ -113,6 +115,8 @@ final class AppState: ObservableObject {
     /// Paquetes .3106 SOLO en memoria, ya preparados (backup de originales).
     private var preparedPackages: [PreparedPatchPackage] = []
     private var preparedGlooPackage: PreparedPatchPackage?
+    private var preparedFluoritePackage: PreparedPatchPackage?
+    var hasPreparedFluorite: Bool { preparedFluoritePackage != nil }
     private var preparedConfigKey: String?
     /// Clave de lo que está escrito en el journal `active` (puede diferir de
     /// `preparedConfigKey` si hay una selección más nueva aún no aplicada).
@@ -2438,6 +2442,109 @@ final class AppState: ObservableObject {
         glooStatus = "GLOO desactivado · restaurando originales…"
         deactivatePatches(forceIfNeeded: true)
         glooStatus = "GLOO desactivado"
+    }
+
+    // MARK: - FLUORITE CODE PATCH (solo dueño · no publicado)
+
+    /// Prepara el code patch Fluorite embebido. Es un parche de terceros:
+    /// requiere licencia Fluorite y una cuenta de prueba; nunca se publica
+    /// automáticamente a los clientes.
+    func prepareFluorite() {
+        guard remoteSession?.owner == true else {
+            fluoriteStatus = "Fluorite: solo disponible para el dueño"
+            showToast("Fluorite es solo para el dueño", style: .info)
+            return
+        }
+        guard !activationState.isBusy else {
+            fluoriteStatus = "Espera a que termine la operación en curso"
+            return
+        }
+        guard let url = Bundle.main.url(forResource: "Fluorite", withExtension: "3106") else {
+            fluoriteStatus = "Falta el recurso Fluorite en la app"
+            appendLog("Fluorite: recurso Fluorite.3106 no encontrado", kind: .warning)
+            showToast("Fluorite no disponible", style: .error)
+            return
+        }
+        fluoriteStatus = "Leyendo y validando Fluorite…"
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let data = try Data(contentsOf: url)
+                let expected = "44534dc6da761f50e2ad35b2df122f61f5bf91fff49e21f311250901266efd5d"
+                let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+                guard hash == expected else {
+                    self.fluoriteStatus = "Fluorite corrupto (hash distinto)"
+                    self.appendLog("Fluorite: hash del recurso no coincide", kind: .warning)
+                    self.showToast("Fluorite corrupto", style: .error)
+                    return
+                }
+                let result = try await Task.detached(priority: .userInitiated) { () throws -> (PreparedPatchPackage, [String]) in
+                    var project = try PatchPackageCodec.decode(data, password: nil).project
+                    guard !project.rules.isEmpty else { throw PatchEngineError.invalidPackage }
+                    var remaps: [String] = []
+                    remaps.append(contentsOf: ShaderTargetRemap.apply(to: &project))
+                    return (PreparedPatchPackage(label: "Fluorite", project: project, sha256: hash), remaps)
+                }.value
+
+                let engine = SandboxPatchEngine.shared
+                if engine.isActive {
+                    self.fluoriteStatus = "Desactiva el parche activo y vuelve a preparar Fluorite"
+                    self.appendLog("Fluorite: hay un parche activo; desactívalo antes de preparar", kind: .warning)
+                    self.showToast("Desactiva el parche activo primero", style: .info)
+                    return
+                }
+                if engine.hasJournal {
+                    _ = engine.discardPrepared()
+                }
+                try engine.prepare(packages: [result.0])
+                self.preparedFluoritePackage = result.0
+                self.fluoriteStatus = "Fluorite preparado · pulsa ACTIVAR FLUORITE"
+                self.appendLog("Fluorite preparado: code patch en memoria", kind: .success)
+                if !result.1.isEmpty {
+                    self.appendLog("Fluorite: remaps: \(result.1.joined(separator: ", "))", kind: .info)
+                }
+                self.showToast("Fluorite listo · pulsa ACTIVAR", style: .success)
+            } catch {
+                self.fluoriteStatus = "Error preparando Fluorite"
+                self.appendLog("Fluorite: \(error.localizedDescription)", kind: .warning)
+                self.showToast("No se pudo preparar Fluorite", style: .error)
+            }
+        }
+    }
+
+    /// Activa el code patch Fluorite preparado.
+    func activateFluorite() {
+        guard remoteSession?.owner == true else {
+            fluoriteStatus = "Fluorite: solo disponible para el dueño"
+            return
+        }
+        guard let package = preparedFluoritePackage else {
+            fluoriteStatus = "Prepara Fluorite primero"
+            return
+        }
+        guard !activationState.isBusy else {
+            fluoriteStatus = "Espera a que termine la operación en curso"
+            return
+        }
+        do {
+            try SandboxPatchEngine.shared.activatePrepared(packages: [package])
+            activationState = .active
+            fluoriteStatus = "Fluorite ACTIVO · code patch aplicado"
+            appendLog("Fluorite activado: code patch aplicado", kind: .success)
+            showToast("Fluorite activo", style: .success)
+        } catch {
+            fluoriteStatus = "Error activando Fluorite"
+            appendLog("Fluorite: \(error.localizedDescription)", kind: .warning)
+            showToast("No se pudo activar Fluorite", style: .error)
+        }
+    }
+
+    /// Restaura los originales y desactiva Fluorite.
+    func deactivateFluorite() {
+        preparedFluoritePackage = nil
+        fluoriteStatus = "Fluorite desactivado · restaurando originales…"
+        deactivatePatches(forceIfNeeded: true)
+        fluoriteStatus = "Fluorite desactivado"
     }
 
     func activatePatches(autoRetry: Bool = false, thenOpenFreeFire: Bool = false) {

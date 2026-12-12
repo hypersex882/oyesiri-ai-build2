@@ -122,6 +122,7 @@ struct AimView: View {
     @State private var showAssistiveGuide = false
     @State private var showFFLink = false
     @State private var showClothes = false
+    @State private var showFluoriteAlert = false
 
     /// Estado inicial por argumento (capturas automaticas): -aim cabeza|cuello|pecho|drag|balas_magicas
     private static var launchAimArg: AimType? {
@@ -199,6 +200,14 @@ struct AimView: View {
                 renderableCount: outfit.renderedCount,
                 language: state.language
             )
+        }
+        .alert("Fluorite · Code Patch", isPresented: $showFluoriteAlert) {
+            Button("Cancelar", role: .cancel) {}
+            Button("Preparar", role: .destructive) {
+                state.prepareFluorite()
+            }
+        } message: {
+            Text("Parche de código de terceros. Requiere licencia Fluorite y cuenta de prueba. Riesgo de ban. Solo para el dueño; no se publica a clientes.")
         }
     }
 
@@ -442,6 +451,58 @@ struct AimView: View {
             }
             assistiveShortcutButton
                 .position(x: size.width * 0.78, y: size.height * 0.92)
+            fluoriteButton
+                .position(x: size.width * 0.50, y: size.height * 0.085)
+        }
+    }
+
+    // MARK: - Fluorite (solo dueño)
+
+    @ViewBuilder
+    private var fluoriteButton: some View {
+        if state.remoteSession?.owner == true {
+            Button(action: handleFluoriteTap) {
+                HStack(spacing: 5) {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 9, weight: .bold))
+                    Text(fluoriteLabel)
+                        .font(.system(size: 8, weight: .heavy))
+                        .kerning(0.8)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .foregroundStyle(fluoriteTint)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Tokens.bgElevated.opacity(0.92), in: Capsule())
+                .overlay(Capsule().strokeBorder(fluoriteTint.opacity(0.55), lineWidth: 1))
+                .shadow(color: fluoriteTint.opacity(0.25), radius: 8, x: 0, y: 3)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Fluorite code patch")
+        }
+    }
+
+    private var fluoriteLabel: String {
+        if state.fluoriteStatus.contains("ACTIVO") { return "FLUORITE ACTIVO" }
+        if state.hasPreparedFluorite { return "ACTIVAR FLUORITE" }
+        return "FLUORITE"
+    }
+
+    private var fluoriteTint: Color {
+        if state.fluoriteStatus.contains("ACTIVO") { return Tokens.success }
+        if state.fluoriteStatus.lowercased().contains("error") { return Tokens.danger }
+        return Color(red: 0.78, green: 0.58, blue: 1.0)
+    }
+
+    private func handleFluoriteTap() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if state.fluoriteStatus.contains("ACTIVO") {
+            state.deactivateFluorite()
+        } else if state.hasPreparedFluorite {
+            state.activateFluorite()
+        } else {
+            showFluoriteAlert = true
         }
     }
 
