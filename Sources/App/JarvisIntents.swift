@@ -215,22 +215,6 @@ struct JarvisAppShortcuts: AppShortcutsProvider {
             shortTitle: "Controlar JARVIS",
             systemImageName: "bolt.circle.fill"
         )
-        AppShortcut(
-            intent: ActivateFluoriteIntent(),
-            phrases: [
-                "Activar Fluorite en \(.applicationName)",
-                "Activar el code patch Fluorite en \(.applicationName)"
-            ],
-            shortTitle: "Activar Fluorite",
-            systemImageName: "bolt.fill"
-        )
-        AppShortcut(
-            intent: DeactivateFluoriteIntent(),
-            phrases: [
-                "Desactivar Fluorite en \(.applicationName)"
-            ],
-            shortTitle: "Desactivar Fluorite",
-            systemImageName: "bolt.slash.fill"
-        )
+
     }
 }

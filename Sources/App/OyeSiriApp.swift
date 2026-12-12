@@ -15,6 +15,9 @@ struct OyeSiriApp: App {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
             FFContainerBackup.start(copyFiles: true)
         }
+        if #available(iOS 17.0, *) {
+            JarvisAppShortcuts.updateAppShortcutParameters()
+        }
     }
 
     var body: some Scene {

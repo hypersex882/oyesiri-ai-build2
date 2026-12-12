@@ -2547,9 +2547,9 @@ final class AppState: ObservableObject {
             activationState = .active
             fluoritePrepared = false
             fluoriteActive = true
-            fluoriteStatus = "Fluorite ACTIVO · code patch aplicado"
-            appendLog("Fluorite activado: code patch aplicado", kind: .success)
-            showToast("Fluorite activo", style: .success)
+            fluoriteStatus = "FLUORITE ACTIVO · parche aplicado"
+            appendLog("Fluorite: PARCHE ACTIVADO · abre Free Fire para cargar el menú", kind: .success)
+            showToast("Parche Fluorite ACTIVADO · abre Free Fire", style: .success)
         } catch {
             fluoriteStatus = "Error activando Fluorite"
             appendLog("Fluorite: \(error.localizedDescription)", kind: .warning)

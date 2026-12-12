@@ -247,12 +247,24 @@ struct ActivationBar: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
 
+            if state.fluoritePrepared {
+                Text("Cierra Free Fire del todo y activa. El code patch se carga al iniciar el juego.")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Tokens.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if state.fluoriteActive {
+                Text("Fluorite quedó escrito. Abre Free Fire y espera el menú interno.")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Tokens.success)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if state.fluoriteActive {
                 SecondaryButton("DESACTIVAR FLUORITE", systemImage: "arrow.uturn.backward") {
                     state.deactivateFluorite()
                 }
             } else if state.fluoritePrepared {
-                PrimaryButton("FLUORITE · 40%", systemImage: "bolt.fill") {
+                PrimaryButton("ACTIVAR FLUORITE", systemImage: "bolt.fill") {
                     state.activateFluorite()
                 }
             } else {

@@ -72,8 +72,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "com.apple.mobile.MobileHouseArrest"
         PRODUCT_NAME: "OyeSiri"
-        MARKETING_VERSION: "0.10.51"
-        CURRENT_PROJECT_VERSION: "149"
+        MARKETING_VERSION: "0.10.52"
+        CURRENT_PROJECT_VERSION: "150"
         CODE_SIGN_STYLE: "Automatic"
         DEVELOPMENT_TEAM: ""
 
