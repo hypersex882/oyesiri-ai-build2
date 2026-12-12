@@ -120,7 +120,7 @@ final class AppState: ObservableObject {
 
     /// Build owner-only: la build pública no lleva este flag en Info.plist.
     var ownerFeaturesEnabled: Bool {
-        (Bundle.main.object(forInfoDictionaryKey: JarvisOwnerFeatures) as? String) == YES
+        (Bundle.main.object(forInfoDictionaryKey: "JarvisOwnerFeatures") as? String) == "YES"
     }
 
     var canUseOwnerFeatures: Bool {
