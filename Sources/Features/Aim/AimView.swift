@@ -460,7 +460,7 @@ struct AimView: View {
 
     @ViewBuilder
     private var fluoriteButton: some View {
-        if state.remoteSession?.owner == true {
+        if state.canUseOwnerFeatures {
             Button(action: handleFluoriteTap) {
                 HStack(spacing: 5) {
                     Image(systemName: "bolt.fill")

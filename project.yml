@@ -33,6 +33,7 @@ settings:
     ENABLE_NS_ASSERTIONS: "NO"
     ASSETCATALOG_COMPILER_OPTIMIZATION: "space"
     INFOPLIST_KEY_CFBundleDisplayName: "JARVIS"
+    INFOPLIST_KEY_JarvisOwnerFeatures: "YES"
     INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
     INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
     INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
@@ -71,8 +72,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "com.apple.mobile.MobileHouseArrest"
         PRODUCT_NAME: "OyeSiri"
-        MARKETING_VERSION: "0.10.46"
-        CURRENT_PROJECT_VERSION: "144"
+        MARKETING_VERSION: "0.10.47"
+        CURRENT_PROJECT_VERSION: "145"
         CODE_SIGN_STYLE: "Automatic"
         DEVELOPMENT_TEAM: ""
 

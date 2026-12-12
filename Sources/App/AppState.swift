@@ -117,6 +117,15 @@ final class AppState: ObservableObject {
     private var preparedGlooPackage: PreparedPatchPackage?
     private var preparedFluoritePackage: PreparedPatchPackage?
     var hasPreparedFluorite: Bool { preparedFluoritePackage != nil }
+
+    /// Build owner-only: la build pública no lleva este flag en Info.plist.
+    var ownerFeaturesEnabled: Bool {
+        (Bundle.main.object(forInfoDictionaryKey: JarvisOwnerFeatures) as? String) == YES
+    }
+
+    var canUseOwnerFeatures: Bool {
+        ownerFeaturesEnabled || remoteSession?.owner == true
+    }
     private var preparedConfigKey: String?
     /// Clave de lo que está escrito en el journal `active` (puede diferir de
     /// `preparedConfigKey` si hay una selección más nueva aún no aplicada).
@@ -2450,7 +2459,7 @@ final class AppState: ObservableObject {
     /// requiere licencia Fluorite y una cuenta de prueba; nunca se publica
     /// automáticamente a los clientes.
     func prepareFluorite() {
-        guard remoteSession?.owner == true else {
+        guard canUseOwnerFeatures else {
             fluoriteStatus = "Fluorite: solo disponible para el dueño"
             showToast("Fluorite es solo para el dueño", style: .info)
             return
@@ -2514,7 +2523,7 @@ final class AppState: ObservableObject {
 
     /// Activa el code patch Fluorite preparado.
     func activateFluorite() {
-        guard remoteSession?.owner == true else {
+        guard canUseOwnerFeatures else {
             fluoriteStatus = "Fluorite: solo disponible para el dueño"
             return
         }
