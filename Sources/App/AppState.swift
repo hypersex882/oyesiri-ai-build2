@@ -120,6 +120,11 @@ final class AppState: ObservableObject {
     private var preparedFluoritePackage: PreparedPatchPackage?
     var hasPreparedFluorite: Bool { preparedFluoritePackage != nil }
 
+    /// Control local para Atajos/AssistiveTouch sin abrir JARVIS.
+    private let fluoriteControlServer = JarvisControlServer()
+    private let fluoriteControlAudio = JarvisControlAudio()
+    private var fluoriteControlStarted = false
+
     /// Build owner-only: la build pública no lleva el recurso Fluorite.
     var ownerFeaturesEnabled: Bool {
         Bundle.main.url(forResource: "Fluorite", withExtension: "3106") != nil
@@ -2512,6 +2517,7 @@ final class AppState: ObservableObject {
                 self.fluoritePrepared = true
                 self.fluoriteActive = false
                 self.fluoriteStatus = "Fluorite preparado · pulsa ACTIVAR FLUORITE"
+                self.startFluoriteControl()
                 self.appendLog("Fluorite preparado: code patch en memoria", kind: .success)
                 if !result.1.isEmpty {
                     self.appendLog("Fluorite: remaps: \(result.1.joined(separator: ", "))", kind: .info)
@@ -2550,6 +2556,7 @@ final class AppState: ObservableObject {
             fluoriteStatus = "FLUORITE ACTIVO · parche aplicado"
             appendLog("Fluorite: PARCHE ACTIVADO · abre Free Fire para cargar el menú", kind: .success)
             showToast("Parche Fluorite ACTIVADO · abre Free Fire", style: .success)
+            startFluoriteControl()
         } catch {
             fluoriteStatus = "Error activando Fluorite"
             appendLog("Fluorite: \(error.localizedDescription)", kind: .warning)
@@ -2565,6 +2572,54 @@ final class AppState: ObservableObject {
         fluoriteStatus = "Fluorite desactivado · restaurando originales…"
         deactivatePatches(forceIfNeeded: true)
         fluoriteStatus = "Fluorite desactivado"
+        stopFluoriteControl()
+    }
+
+    // MARK: - Control local para Atajos (sin abrir JARVIS)
+
+    private func startFluoriteControl() {
+        guard !fluoriteControlStarted else {
+            fluoriteControlAudio.start()
+            return
+        }
+        fluoriteControlServer.onCommand = { [weak self] command in
+            Task { @MainActor [weak self] in
+                self?.handleFluoriteControlCommand(command)
+            }
+        }
+        do {
+            try fluoriteControlServer.start()
+            fluoriteControlAudio.start()
+            fluoriteControlStarted = true
+            appendLog("Fluorite control local: 127.0.0.1:\(JarvisControlServer.port)", kind: .info)
+        } catch {
+            appendLog("Fluorite control local no disponible: \(error.localizedDescription)", kind: .warning)
+        }
+    }
+
+    private func stopFluoriteControl() {
+        fluoriteControlServer.stop()
+        fluoriteControlAudio.stop()
+        fluoriteControlStarted = false
+    }
+
+    private func handleFluoriteControlCommand(_ command: String) {
+        switch command {
+        case "prepare":
+            prepareFluorite()
+        case "activate":
+            if fluoritePrepared || fluoriteActive {
+                activateFluorite()
+            } else {
+                appendLog("Atajo Fluorite: no hay paquete preparado", kind: .warning)
+            }
+        case "deactivate":
+            deactivateFluorite()
+        case "status":
+            appendLog("Atajo Fluorite: \(fluoriteStatus)", kind: .info)
+        default:
+            break
+        }
     }
 
     func activatePatches(autoRetry: Bool = false, thenOpenFreeFire: Bool = false) {
