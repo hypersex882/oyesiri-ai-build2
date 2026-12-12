@@ -9,7 +9,11 @@ struct OyeSiriApp: App {
         // el proceso si un depurador intenta engancharse con ptrace. En
         // DEBUG/simulador no hace nada (para no romper Xcode/previews/CI).
         SecurityGuard.installAntiDebugger()
-        _state = StateObject(wrappedValue: AppState(environment: .mock))
+        let appState = AppState(environment: .mock)
+        _state = StateObject(wrappedValue: appState)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            appState.startJarvisControl()
+        }
         // Export owner: copia Documents/contentcache/Compulsory al contenedor
         // de JARVIS para analizarlo por USB (prefab/collider del IceWall).
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {

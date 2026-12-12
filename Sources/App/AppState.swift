@@ -2572,7 +2572,7 @@ final class AppState: ObservableObject {
         fluoriteStatus = "Fluorite desactivado · restaurando originales…"
         deactivatePatches(forceIfNeeded: true)
         fluoriteStatus = "Fluorite desactivado"
-        stopFluoriteControl()
+        // El servidor local sigue vivo para los atajos de AIM/Holo.
     }
 
     // MARK: - Control local para Atajos (sin abrir JARVIS)
@@ -2591,7 +2591,7 @@ final class AppState: ObservableObject {
             try fluoriteControlServer.start()
             fluoriteControlAudio.start()
             fluoriteControlStarted = true
-            appendLog("Fluorite control local: 127.0.0.1:\(JarvisControlServer.port)", kind: .info)
+            appendLog("Control local JARVIS: 127.0.0.1:\(JarvisControlServer.port)", kind: .info)
         } catch {
             appendLog("Fluorite control local no disponible: \(error.localizedDescription)", kind: .warning)
         }
@@ -2603,8 +2603,20 @@ final class AppState: ObservableObject {
         fluoriteControlStarted = false
     }
 
+    /// Arranca el servidor local aunque Fluorite no se haya preparado: los
+    /// atajos de AIM/Holo también pasan por aquí.
+    func startJarvisControl() {
+        startFluoriteControl()
+    }
+
     private func handleFluoriteControlCommand(_ command: String) {
         switch command {
+        case "patchesActivate":
+            appendLog("Atajo: activar parches AIM/Holo", kind: .info)
+            activatePatches(autoRetry: true, thenOpenFreeFire: false)
+        case "patchesDeactivate":
+            appendLog("Atajo: desactivar parches AIM/Holo", kind: .info)
+            deactivatePatches(forceIfNeeded: true)
         case "prepare":
             prepareFluorite()
         case "activate":

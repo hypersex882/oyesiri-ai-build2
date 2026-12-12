@@ -79,6 +79,8 @@ final class JarvisControlServer {
         let path = parts.count >= 2 ? parts[1] : "/"
         let command: String?
         switch path {
+        case "/patches/activate": command = "patchesActivate"
+        case "/patches/deactivate": command = "patchesDeactivate"
         case "/fluorite/activate": command = "activate"
         case "/fluorite/deactivate": command = "deactivate"
         case "/fluorite/prepare": command = "prepare"

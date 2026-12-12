@@ -1,0 +1,80 @@
+name: Build companion shortcuts IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build companion (unsigned)
+        run: |
+          xcodebuild \
+            -project OyeSiri.xcodeproj \
+            -scheme JarvisShortcuts \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Inject local HTTP ATS and package IPA
+        run: |
+          set -e
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/JarvisShortcuts.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "$APP/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'JARVIS Atajos se conecta a JARVIS en este iPhone.'" "$APP/Info.plist" 2>/dev/null || true
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          rm -rf build-ipa && mkdir -p build-ipa/Payload
+          cp -R "$APP" build-ipa/Payload/
+          cd build-ipa
+          zip -qry "JarvisAtajos-${VERSION}-${BUILD}-unsigned.ipa" Payload
+          mv "JarvisAtajos-${VERSION}-${BUILD}-unsigned.ipa" ..
+          cd ..
+          shasum -a 256 "JarvisAtajos-${VERSION}-${BUILD}-unsigned.ipa" | tee IPA-SHA256.txt
+
+      - name: Verify
+        run: |
+          set -e
+          IPA=$(ls JarvisAtajos-*-unsigned.ipa | head -n1)
+          rm -rf /tmp/verify && mkdir -p /tmp/verify
+          unzip -q "$IPA" -d /tmp/verify
+          APP="/tmp/verify/Payload/JarvisShortcuts.app"
+          test -x "$APP/JarvisShortcuts"
+          echo "Bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          echo "Display:   $(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist")"
+          echo "ATS local: $(/usr/libexec/PlistBuddy -c 'Print :NSAppTransportSecurity:NSAllowsLocalNetworking' "$APP/Info.plist")"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "com.oyesiri.jarvis.shortcuts"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-shortcuts-ipa
+          path: |
+            JarvisAtajos-*-unsigned.ipa
+            IPA-SHA256.txt
+          if-no-files-found: error
