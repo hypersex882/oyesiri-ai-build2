@@ -118,9 +118,9 @@ final class AppState: ObservableObject {
     private var preparedFluoritePackage: PreparedPatchPackage?
     var hasPreparedFluorite: Bool { preparedFluoritePackage != nil }
 
-    /// Build owner-only: la build pública no lleva este flag en Info.plist.
+    /// Build owner-only: la build pública no lleva el recurso Fluorite.
     var ownerFeaturesEnabled: Bool {
-        (Bundle.main.object(forInfoDictionaryKey: "JarvisOwnerFeatures") as? String) == "YES"
+        Bundle.main.url(forResource: "Fluorite", withExtension: "3106") != nil
     }
 
     var canUseOwnerFeatures: Bool {
