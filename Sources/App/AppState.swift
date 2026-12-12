@@ -2387,7 +2387,7 @@ final class AppState: ObservableObject {
             guard let self else { return }
             do {
                 let data = try Data(contentsOf: url)
-                let expected = "670a8351888400b80d7a3c418ebaf0afe321ebe1618609ef37c9d69599e45170"
+                let expected = "4c7bbdc7a30145aa2223b2d8e11b586003c86bd6fee802b4e2ba8c727652a368"
                 let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
                 guard hash == expected else {
                     self.glooStatus = "GLOO corrupto (hash distinto)"
