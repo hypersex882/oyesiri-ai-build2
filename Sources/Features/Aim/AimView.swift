@@ -485,6 +485,7 @@ struct AimView: View {
 
     private var fluoriteLabel: String {
         if state.fluoriteStatus.contains("ACTIVO") { return "FLUORITE ACTIVO" }
+        if state.fluoriteStatus.lowercased().contains("error") { return "FLUORITE ERROR" }
         if state.hasPreparedFluorite { return "ACTIVAR FLUORITE" }
         return "FLUORITE"
     }

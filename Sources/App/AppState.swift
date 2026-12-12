@@ -2514,9 +2514,10 @@ final class AppState: ObservableObject {
                 }
                 self.showToast("Fluorite listo · pulsa ACTIVAR", style: .success)
             } catch {
-                self.fluoriteStatus = "Error preparando Fluorite"
-                self.appendLog("Fluorite: \(error.localizedDescription)", kind: .warning)
-                self.showToast("No se pudo preparar Fluorite", style: .error)
+                let detail = error.localizedDescription
+                self.fluoriteStatus = "Error: \(detail)"
+                self.appendLog("Fluorite: \(detail)", kind: .warning)
+                self.showToast(detail, style: .error)
             }
         }
     }
